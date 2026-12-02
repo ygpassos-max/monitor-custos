@@ -7,6 +7,7 @@ Ovos têm uma coluna "Região"; filtramos pela região configurada.
 Licença: dados CEPEA são CC BY-NC 4.0. Uso comercial requer autorização do CEPEA.
 """
 import io
+import os
 
 import pandas as pd
 
@@ -21,7 +22,15 @@ HEADERS = {
 
 
 def ler_planilha(conteudo, coluna, regiao=None):
-    bruto = pd.read_excel(io.BytesIO(conteudo), header=None, dtype=str)
+    if conteudo.startswith(b"\xd0\xcf\x11\xe0"):
+        # .xls antigo: as planilhas do CEPEA vêm com um defeito na estrutura interna que o
+        # leitor padrão recusa ("Workbook corruption"); o modo tolerante lê normalmente.
+        import xlrd
+        livro = xlrd.open_workbook(file_contents=conteudo, ignore_workbook_corruption=True,
+                                   logfile=open(os.devnull, "w"))
+        bruto = pd.read_excel(livro, header=None, dtype=str, engine="xlrd")
+    else:
+        bruto = pd.read_excel(io.BytesIO(conteudo), header=None, dtype=str)
     linha_cab = next(i for i, v in enumerate(bruto[0].tolist()) if str(v).strip().lower() == "data")
     df = bruto.iloc[linha_cab + 1:].copy()
     df.columns = [str(c).strip() for c in bruto.iloc[linha_cab]]

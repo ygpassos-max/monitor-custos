@@ -33,7 +33,7 @@ def _num(v):
 def consultar(sessao, grupo, dia):
     """Devolve a tabela do boletim (DataFrame) ou None se não houve boletim no dia."""
     r = sessao.post(CEAGESP_URL, data={"cot_grupo": grupo, "cot_data": dia.strftime("%d/%m/%Y")},
-                    headers=HEADERS, timeout=40)
+                    headers=HEADERS, timeout=90)
     r.raise_for_status()
     if "Uni/Peso" not in r.text:
         return None
@@ -48,7 +48,7 @@ def consultar(sessao, grupo, dia):
     return None
 
 
-def coletar(series, dias, pausa=1.0, limite_lento=25):
+def coletar(series, dias, pausa=1.0, limite_lento=60):
     """series: lista de (chave, config); dias: datas a consultar.
     Retorna ({chave: DataFrame(data, valor)}, log, dias_sem_boletim).
     O servidor do CEAGESP fica lento com muitas consultas seguidas: há pausa entre elas e,

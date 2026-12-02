@@ -51,7 +51,7 @@ jobs:
         env:
           DESDE: ${{ github.event.inputs.desde }}
           LACUNAS: ${{ github.event.inputs.lacunas || '40' }}
-          FONTES: ${{ github.event_name == 'push' && 'manual' || github.event.inputs.fontes || 'manual,cepea,ceagesp' }}
+          FONTES: ${{ github.event_name == 'push' && 'manual,cepea' || github.event.inputs.fontes || 'manual,cepea,ceagesp' }}
         run: |
           if [ -n "$DESDE" ]; then
             python pipeline/atualizar.py --fontes "$FONTES" --desde "$DESDE"

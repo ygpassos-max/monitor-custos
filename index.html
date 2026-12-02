@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor de Custos Perecíveis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: boletim de mercado sóbrio — o número e a decisão primeiro.
+   IDEA: um boletim de cotações de banco central virado ferramenta de compra.
+   PICTURE: a curva de referência com a cotação do fornecedor por cima.
+   COLOUR and TYPE: branco, tinta #14161a, petróleo #0b5d63; Libre Caslon + Inter.
+   LAYOUT: barra de abas, faixa de alertas, cartões de referência, detalhe em gráfico. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1416);--bg2:light-dark(#f4f6f6,#131d20);--ink:light-dark(#14161a,#e7ecec);
+  --mut:light-dark(#5b6266,#9aa6a8);--rule:light-dark(#dfe3e4,#26343a);--acc:light-dark(#0b5d63,#5cc3c9);
+  --acc2:light-dark(#e3f0f0,#12302f);--bad:light-dark(#b3261e,#ff8a80);--bad2:light-dark(#fbe9e7,#3a1a18);
+  --warn:light-dark(#8a5a00,#f0c060);--warn2:light-dark(#fdf3dc,#33290f);--good:light-dark(#0b5d63,#5cc3c9);--good2:light-dark(#e3f0f0,#12302f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,3.4vw,38px)}h2{font-size:clamp(22px,2.6vw,30px)}h3{font-size:19px}
+.top{padding:20px max(4vw,16px) 0;border-bottom:1px solid var(--rule);background:var(--bg)}
+.top .row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.sub{color:var(--mut);font-size:14px;margin-top:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:13px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--good2);color:var(--good)}.pill.bad{background:var(--bad2);color:var(--bad)}.pill.warn{background:var(--warn2);color:var(--warn)}.pill.neu{background:var(--bg2);color:var(--mut)}
+nav{display:flex;flex-wrap:wrap;gap:2px;margin-top:16px}
+nav a{padding:12px 14px;color:var(--mut);text-decoration:none;font-weight:500;font-size:15px;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--acc)}
+main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 64px}
+section[hidden]{display:none}
+.lead{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;margin-bottom:18px}
+.lead p{margin:6px 0 0;color:var(--mut);max-width:70ch}
+.alerts{display:grid;gap:8px;margin:0 0 24px;padding:0;list-style:none}
+.alerts li{display:grid;grid-template-columns:auto 1fr;gap:12px;padding:12px 14px;border:1px solid var(--rule);border-radius:8px;align-items:start}
+.alerts li b{font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:14px 14px 10px;background:var(--bg);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.card:hover,.card:focus-visible{border-color:var(--acc);outline:none}
+.card[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.card .t{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut)}
+.card .v{font-size:26px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;margin-top:4px}
+.card .v small{font-size:13px;font-weight:400;color:var(--mut);margin-left:4px}
+.card .vars{display:flex;gap:14px;font-size:13px;margin-top:2px}
+.card svg{display:block;width:100%;height:40px;margin-top:6px}
+.meter{height:6px;background:var(--bg2);border-radius:3px;position:relative;margin:8px 0 4px}
+.meter i{position:absolute;top:-3px;width:3px;height:12px;background:var(--ink);border-radius:2px}
+.meter+.ml{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.up{color:var(--bad)}.down{color:var(--good)}.flat{color:var(--mut)}
+.detail{margin-top:28px;border-top:1px solid var(--rule);padding-top:22px}
+.detail .grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;margin-top:14px}
+@media(max-width:900px){.detail .grid{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:6px 8px;border-radius:6px;white-space:nowrap;display:none;z-index:2}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 12px;font:inherit;font-size:14px;color:var(--mut);cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--acc2);color:var(--acc);font-weight:600}
+.bars{display:grid;gap:4px;font-size:13px}
+.bars .b{display:grid;grid-template-columns:36px 1fr 52px;gap:8px;align-items:center}
+.bars .track{height:14px;position:relative;background:var(--bg2);border-radius:3px}
+.bars .track span{position:absolute;top:0;bottom:0;border-radius:3px}
+.bars .track:before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--mut)}
+.bars .cur{font-weight:700}
+.note{font-size:14px;color:var(--mut)}
+.box{background:var(--bg2);border-radius:10px;padding:14px 16px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:16px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+input,select,button,textarea{font:inherit;font-size:16px}
+input[type=text],input[type=date],input[type=number],select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:500}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:600;text-align:left;color:var(--mut);font-size:12.5px;padding:8px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.grp td{background:var(--bg2);font-weight:600;font-size:13px;color:var(--mut)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--bg2)}
+.grid-in input[data-c]{width:92px;min-height:38px;padding:6px 8px;text-align:right}
+.grid-in select{min-height:38px;padding:6px 8px;max-width:150px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.kpi{border-top:3px solid var(--ink);padding-top:10px}
+.kpi .k{font-size:13px;color:var(--mut)}.kpi .x{font-size:clamp(24px,3vw,32px);font-weight:600;white-space:nowrap}
+.kpi .d{font-size:13px;color:var(--mut)}
+.arg{border-left:3px solid var(--acc);padding:12px 16px;background:var(--bg2);border-radius:0 8px 8px 0;margin:16px 0}
+.arg p{margin:0 0 8px}
+.empty{padding:28px;border:1px dashed var(--rule);border-radius:10px;text-align:center;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;display:none;z-index:9;max-width:90vw}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+details summary{cursor:pointer;font-weight:500;padding:8px 0}
+pre.log{max-height:260px;overflow:auto;background:var(--bg2);padding:10px;border-radius:8px;font-size:12.5px;white-space:pre-wrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack tr.grp{display:block}.stack tr.grp td{padding:6px 8px}.stack tr.grp td::before{display:none}}
+@media print{nav,.toolbar,.noprint,.top .pill{display:none!important}main{padding:0}body{font-size:12px}.kpi .x{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div>
+      <h1>Monitor de Custos Perecíveis</h1>
+      <div class="sub">Referência de mercado CEPEA e CEAGESP para negociar repasse de fornecedores · Bovino, Aves, Suíno e FLV</div>
+    </div>
+    <span id="fresh" class="pill neu">Carregando dados…</span>
+  </div>
+  <nav aria-label="Seções">
+    <a href="#mercado">Mercado</a>
+    <a href="#rodada">Rodada de cotação</a>
+    <a href="#negociacao">Negociação</a>
+    <a href="#relatorio">Relatório diretoria</a>
+    <a href="#ajustes">Ajustes e dados</a>
+  </nav>
+</header>
+
+<main>
+<section id="v-mercado">
+  <div class="lead">
+    <div><h2 id="m-title">Como o mercado está se comportando</h2>
+    <p>CEPEA (proteínas e ovos) e CEAGESP (hortifruti), praça São Paulo. Variação em 1 e 4 semanas, posição no ano e o que o histórico diz para os próximos 30 dias.</p></div>
+  </div>
+  <ul class="alerts" id="m-alerts"></ul>
+  <div class="cards" id="m-cards"></div>
+  <div id="m-sem"></div>
+  <div class="detail" id="m-detail"></div>
+</section>
+
+<section id="v-rodada" hidden>
+  <div class="lead"><div><h2>Rodada semanal de cotação</h2>
+  <p>Lance a cotação de cada item. O custo atual vem preenchido com o último preço fechado. Enquanto você digita, o app mostra quanto o mercado andou e o teto de repasse justificado. Dá para colar uma coluna inteira do Excel numa célula.</p></div></div>
+  <div class="toolbar">
+    <label class="f">Data da cotação<input type="date" id="r-data"></label>
+    <label class="f">Bandeira<select id="r-band"></select></label>
+    <label class="f">Categoria<select id="r-cat"><option value="">Todas</option></select></label>
+    <span style="flex:1"></span>
+    <button class="btn" id="r-limpar">Limpar tela</button>
+    <button class="btn pri" id="r-salvar">Salvar rodada</button>
+  </div>
+  <div class="scroll"><table class="grid-in stack" id="r-tab"></table></div>
+  <p class="note">Status compara o repasse pedido com a variação da referência no mesmo período, deslocada pela defasagem (ex.: boi 14 dias). Tolerância atual: <span id="r-tol"></span>. Use “+ fornecedor” para registrar também quem perdeu a concorrência.</p>
+</section>
+
+<section id="v-negociacao" hidden>
+  <div class="lead"><div><h2>Matriz de negociação</h2>
+  <p>O repasse pedido subiu mais que o mercado de referência? Clique numa linha para gerar o argumento pronto para usar com o fornecedor.</p></div></div>
+  <div class="toolbar">
+    <label class="f">Rodada<select id="n-data"></select></label>
+    <label class="f">Bandeira<select id="n-band"></select></label>
+    <label class="f">Categoria<select id="n-cat"><option value="">Todas</option></select></label>
+    <label class="f">Status<select id="n-st"><option value="">Todos</option><option value="acima">Acima do mercado</option><option value="alinhado">Alinhado</option><option value="abaixo">Abaixo do mercado</option><option value="sem">Sem referência</option></select></label>
+    <span style="flex:1"></span>
+    <button class="btn" id="n-exp">Exportar matriz</button>
+  </div>
+  <div class="kpis" id="n-kpis"></div>
+  <div id="n-arg"></div>
+  <div class="scroll"><table class="stack" id="n-tab"></table></div>
+</section>
+
+<section id="v-relatorio" hidden>
+  <div class="lead"><div><h2 id="rel-title">Relatório de ganho de custo</h2>
+  <p>Resumo para a diretoria: quanto os fornecedores pediram, quanto o mercado justificava e quanto foi fechado.</p></div></div>
+  <div class="toolbar">
+    <label class="f">De<input type="month" id="rel-de"></label>
+    <label class="f">Até<input type="month" id="rel-ate"></label>
+    <label class="f">Bandeira<select id="rel-band"></select></label>
+    <span style="flex:1"></span>
+    <button class="btn" id="rel-exp">Exportar Excel</button>
+    <button class="btn pri" id="rel-print">Imprimir / PDF</button>
+  </div>
+  <div id="rel-body"></div>
+</section>
+
+<section id="v-ajustes" hidden>
+  <div class="lead"><div><h2>Ajustes e dados</h2>
+  <p>Regras de alerta, defasagem por referência, situação do robô de coleta e a base de cotações.</p></div></div>
+  <div class="two">
+    <div>
+      <h3>Regras</h3>
+      <p><label class="f">Tolerância do alerta (pontos percentuais acima do mercado)<input type="number" id="a-tol" step="0.5" min="0"></label></p>
+      <p><label class="f">Janela quando não existe negociação anterior (dias)<input type="number" id="a-jan" step="1" min="7"></label></p>
+      <h3 style="margin-top:20px">Defasagem por referência (dias)</h3>
+      <p class="note">Tempo até a variação do mercado de São Paulo chegar ao seu custo. Ex.: a arroba de hoje chega ao corte em ~2 semanas; o CEAGESP desta semana chega ao Nordeste na seguinte.</p>
+      <div id="a-def" class="scroll"></div>
+    </div>
+    <div>
+      <h3>Base de cotações</h3>
+      <p class="note">As cotações ficam só neste navegador e nos arquivos Excel que você exporta. Nada é enviado ao GitHub. Guarde o Excel numa pasta do SharePoint da equipe e importe os arquivos de todos os compradores de uma vez.</p>
+      <p id="a-qtd" class="note"></p>
+      <div class="toolbar">
+        <label class="btn" for="a-imp" style="display:inline-flex;align-items:center">Importar Excel/CSV</label>
+        <input type="file" id="a-imp" accept=".xlsx,.xls,.csv" multiple hidden>
+        <button class="btn" id="a-exp">Exportar base</button>
+        <button class="btn" id="a-mod">Baixar modelo</button>
+        <button class="btn" id="a-ex">Carregar exemplo</button>
+        <button class="btn" id="a-clr">Apagar base deste navegador</button>
+      </div>
+      <h3 style="margin-top:20px">Robô de coleta</h3>
+      <div id="a-status"></div>
+      <details><summary>Log da última execução</summary><pre class="log" id="a-log"></pre></details>
+      <p class="note">Fontes: CEPEA/ESALQ (proteínas e ovos) e CEAGESP (hortifruti), praça São Paulo. Dados CEPEA são licenciados CC BY-NC 4.0: o uso comercial requer autorização do CEPEA.</p>
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

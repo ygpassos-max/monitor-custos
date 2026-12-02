@@ -1,0 +1,118 @@
+name: Atualizar mercado e publicar
+
+on:
+  schedule:
+    - cron: "37 21 * * 1-5"   # seg a sex, 18h37 de Brasília (depois da publicação do CEPEA)
+  workflow_dispatch:
+    inputs:
+      desde:
+        description: "Recarregar histórico desde (AAAA-MM-DD). Vazio = só os últimos dias"
+        required: false
+        default: ""
+      lacunas:
+        description: "Quantos boletins antigos do CEAGESP completar nesta execução"
+        required: false
+        default: "40"
+      fontes:
+        description: "Fontes separadas por vírgula"
+        required: false
+        default: "manual,cepea,ceagesp"
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: mercado
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    outputs:
+      falhou: ${{ steps.verifica.outputs.falhou }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Instalar dependências
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Coletar
+        env:
+          DESDE: ${{ github.event.inputs.desde }}
+          LACUNAS: ${{ github.event.inputs.lacunas || '40' }}
+          FONTES: ${{ github.event_name == 'push' && 'manual' || github.event.inputs.fontes || 'manual,cepea,ceagesp' }}
+        run: |
+          if [ -n "$DESDE" ]; then
+            python pipeline/atualizar.py --fontes "$FONTES" --desde "$DESDE"
+          else
+            python pipeline/atualizar.py --fontes "$FONTES" --lacunas "$LACUNAS"
+          fi
+
+      - name: Gravar dados no repositório
+        run: |
+          git config user.name "robo-mercado"
+          git config user.email "robo-mercado@users.noreply.github.com"
+          git add data/mercado.json
+          if git diff --cached --quiet; then
+            echo "Sem mudanças nos dados."
+          else
+            git commit -m "dados: atualização de mercado $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+      - name: Verificar fontes
+        id: verifica
+        run: |
+          python - <<'EOF'
+          import json, os
+          d = json.load(open("data/mercado.json", encoding="utf-8"))
+          ruins = [f for f, s in d.get("status", {}).items() if s == "erro"]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"falhou={'sim' if ruins else 'nao'}\n")
+          if ruins:
+              print("Fontes com erro:", ruins)
+          EOF
+
+  publicar:
+    needs: coletar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Montar site
+        run: |
+          mkdir -p _site/data
+          cp index.html app.js _site/
+          cp data/mercado.json _site/data/
+          cp -r modelos _site/ 2>/dev/null || true
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  avisar:
+    needs: [coletar, publicar]
+    if: needs.coletar.outputs.falhou == 'sim'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Falhar de propósito para o GitHub mandar e-mail
+        run: |
+          echo "::error::Uma ou mais fontes de mercado falharam. Veja o log na aba Ajustes e dados do app."
+          exit 1

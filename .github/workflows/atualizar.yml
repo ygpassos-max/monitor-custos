@@ -2,7 +2,11 @@ name: Atualizar mercado e publicar
 
 on:
   schedule:
+    # O GitHub às vezes atrasa ou pula execuções agendadas, então há três horários.
+    # Rodar de novo não duplica nada: o robô só grava o que mudou.
     - cron: "37 21 * * 1-5"   # seg a sex, 18h37 de Brasília (depois da publicação do CEPEA)
+    - cron: "13 0 * * 2-6"    # 21h13 de Brasília, segunda tentativa
+    - cron: "47 10 * * 1-5"   # 07h47 de Brasília, garante o dado de ontem pela manhã
   workflow_dispatch:
     inputs:
       desde:
@@ -51,7 +55,7 @@ jobs:
         env:
           DESDE: ${{ github.event.inputs.desde }}
           LACUNAS: ${{ github.event.inputs.lacunas || '40' }}
-          FONTES: ${{ github.event_name == 'push' && 'manual,cepea' || github.event.inputs.fontes || 'manual,cepea,ceagesp' }}
+          FONTES: ${{ github.event_name == 'push' && 'manual,cepea,ceagesp' || github.event.inputs.fontes || 'manual,cepea,ceagesp' }}
         run: |
           if [ -n "$DESDE" ]; then
             python pipeline/atualizar.py --fontes "$FONTES" --desde "$DESDE"
